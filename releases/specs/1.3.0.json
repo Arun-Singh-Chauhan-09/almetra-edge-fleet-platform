@@ -1,0 +1,12 @@
+{
+  "version": "1.3.0",
+  "notes": "Fix for the 1.2.0 incident: driver 550.x plus matching camera userspace library, pinned together.",
+  "components": {
+    "inference-app": "1.3.0",
+    "model": "defect-net-2026.11",
+    "os_image": "ubuntu-22.04.5-edge.4",
+    "kernel": "5.15.0-127",
+    "nvidia_driver": "550.127.05"
+  },
+  "simulate": {"camera_fps": 25, "inference_ms": 35, "crash_on_start": false}
+}

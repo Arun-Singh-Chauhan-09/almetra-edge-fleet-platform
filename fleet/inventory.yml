@@ -1,0 +1,10 @@
+# Lab fleet: 6 simulated edge devices across two customer plants.
+# ring decides which rollout wave a device is in. Pick canaries that are
+# watched closely and easy to reach (here: the line next to the site office).
+devices:
+  - {id: berlin-line1-01, site: berlin-plant, ring: canary, url: "http://device-1:8080"}
+  - {id: berlin-line1-02, site: berlin-plant, ring: early,  url: "http://device-2:8080"}
+  - {id: leipzig-line1-01, site: leipzig-plant, ring: early, url: "http://device-3:8080"}
+  - {id: berlin-line2-01, site: berlin-plant, ring: broad,  url: "http://device-4:8080"}
+  - {id: leipzig-line2-01, site: leipzig-plant, ring: broad, url: "http://device-5:8080"}
+  - {id: leipzig-line2-02, site: leipzig-plant, ring: broad, url: "http://device-6:8080"}

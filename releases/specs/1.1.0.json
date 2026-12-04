@@ -1,0 +1,12 @@
+{
+  "version": "1.1.0",
+  "notes": "New defect model, kernel security update, NVIDIA driver 535.216.01. Tested on bench units.",
+  "components": {
+    "inference-app": "1.1.0",
+    "model": "defect-net-2026.11",
+    "os_image": "ubuntu-22.04.5-edge.2",
+    "kernel": "5.15.0-126",
+    "nvidia_driver": "535.216.01"
+  },
+  "simulate": {"camera_fps": 25, "inference_ms": 38, "crash_on_start": false}
+}

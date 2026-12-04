@@ -1,0 +1,84 @@
+# Alert rules for the edge fleet.
+# owner decides routing: platform = software on-call, installations = site/hardware team.
+# The camera alerts are split on purpose: "no link" is hardware, "link up but no
+# frames" is software. That split is the first software-vs-hardware decision.
+groups:
+  - name: edge-fleet
+    rules:
+      - alert: SiteUplinkDown
+        expr: count by (site) (up{job="edge-devices"} == 0) == count by (site) (up{job="edge-devices"})
+        for: 2m
+        labels: {severity: page, owner: platform}
+        annotations:
+          summary: "All devices at {{ $labels.site }} unreachable: site uplink or VPN, not the devices"
+          runbook_url: "https://github.com/Arun-Singh-Chauhan-09/almetra-edge-fleet-platform/blob/main/RUNBOOK.md#siteuplinkdown"
+
+      - alert: EdgeDeviceOffline
+        expr: up{job="edge-devices"} == 0
+        for: 5m
+        labels: {severity: ticket, owner: platform}
+        annotations:
+          summary: "{{ $labels.device_id }} at {{ $labels.site }} unreachable for 5m"
+          runbook_url: "https://github.com/Arun-Singh-Chauhan-09/almetra-edge-fleet-platform/blob/main/RUNBOOK.md#edgedeviceoffline"
+
+      - alert: CameraLinkDown
+        expr: edge_camera_link_up == 0
+        for: 2m
+        labels: {severity: page, owner: installations}
+        annotations:
+          summary: "{{ $labels.device_id }} {{ $labels.camera }}: no link to camera (cable, PoE or camera)"
+          runbook_url: "https://github.com/Arun-Singh-Chauhan-09/almetra-edge-fleet-platform/blob/main/RUNBOOK.md#cameralinkdown"
+
+      - alert: CameraNoFramesLinkUp
+        expr: edge_camera_fps == 0 and on (instance, camera) edge_camera_link_up == 1
+        for: 2m
+        labels: {severity: page, owner: platform}
+        annotations:
+          summary: "{{ $labels.device_id }} {{ $labels.camera }}: link up but 0 fps (capture software)"
+          runbook_url: "https://github.com/Arun-Singh-Chauhan-09/almetra-edge-fleet-platform/blob/main/RUNBOOK.md#cameranoframeslinkup"
+
+      - alert: UpdateRolledBack
+        expr: increase(edge_update_rollbacks_total[15m]) > 0
+        labels: {severity: page, owner: platform}
+        annotations:
+          summary: "{{ $labels.device_id }} rolled back an update: stop the rollout and read last_rollback_reason"
+          runbook_url: "https://github.com/Arun-Singh-Chauhan-09/almetra-edge-fleet-platform/blob/main/RUNBOOK.md#updaterolledback"
+
+      - alert: DiskWillFillSoon
+        expr: edge_disk_used_ratio > 0.9 or predict_linear(edge_disk_used_ratio[1h], 6 * 3600) > 0.98
+        for: 10m
+        labels: {severity: ticket, owner: platform}
+        annotations:
+          summary: "{{ $labels.device_id }} disk above 90% or filling within 6h"
+          runbook_url: "https://github.com/Arun-Singh-Chauhan-09/almetra-edge-fleet-platform/blob/main/RUNBOOK.md#diskwillfillsoon"
+
+      - alert: DiskWearingOut
+        expr: edge_disk_smart_reallocated_sectors > 0
+        for: 15m
+        labels: {severity: ticket, owner: installations}
+        annotations:
+          summary: "{{ $labels.device_id }} disk has reallocated sectors: plan a swap"
+          runbook_url: "https://github.com/Arun-Singh-Chauhan-09/almetra-edge-fleet-platform/blob/main/RUNBOOK.md#diskwearingout"
+
+      - alert: GpuOverheating
+        expr: edge_gpu_temperature_celsius > 85
+        for: 3m
+        labels: {severity: page, owner: installations}
+        annotations:
+          summary: "{{ $labels.device_id }} GPU hot (fan rpm in dashboard decides hardware vs load)"
+          runbook_url: "https://github.com/Arun-Singh-Chauhan-09/almetra-edge-fleet-platform/blob/main/RUNBOOK.md#gpuoverheating"
+
+      - alert: GpuXidError
+        expr: edge_gpu_last_xid > 0
+        labels: {severity: page, owner: platform}
+        annotations:
+          summary: "{{ $labels.device_id }} NVIDIA Xid {{ $value }}: run triage (79/48/74 = hardware)"
+          runbook_url: "https://github.com/Arun-Singh-Chauhan-09/almetra-edge-fleet-platform/blob/main/RUNBOOK.md#gpuxiderror"
+
+      - alert: FleetVersionDrift
+        expr: count(count by (version) (edge_release_info)) > 2
+        for: 24h
+        labels: {severity: ticket, owner: platform}
+        annotations:
+          summary: "More than 2 releases live in the fleet for 24h: deferred devices are not catching up"
+          runbook_url: "https://github.com/Arun-Singh-Chauhan-09/almetra-edge-fleet-platform/blob/main/RUNBOOK.md#fleetversiondrift"

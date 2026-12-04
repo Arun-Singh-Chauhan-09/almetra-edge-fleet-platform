@@ -1,0 +1,62 @@
+- name: Install base packages
+  ansible.builtin.apt:
+    name: [chrony, wireguard, smartmontools, jq, prometheus-node-exporter]
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Hold kernel packages (they change only through the release path)
+  ansible.builtin.dpkg_selections:
+    name: "{{ item }}"
+    selection: hold
+  loop: "{{ edge_held_packages }}"
+
+- name: Find installed NVIDIA driver packages
+  ansible.builtin.shell: set -o pipefail && dpkg-query -W -f='${Package}\n' 'nvidia-driver-*' 2>/dev/null || true
+  args:
+    executable: /bin/bash
+  register: nvidia_pkgs
+  changed_when: false
+
+- name: Hold NVIDIA driver packages
+  ansible.builtin.dpkg_selections:
+    name: "{{ item }}"
+    selection: hold
+  loop: "{{ nvidia_pkgs.stdout_lines }}"
+
+- name: Disable unattended upgrades
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "0";
+    mode: "0644"
+
+- name: Configure chrony (camera timestamps must line up with the MES)
+  ansible.builtin.template:
+    src: chrony.conf.j2
+    dest: /etc/chrony/chrony.conf
+    mode: "0644"
+  notify: Restart chrony
+
+- name: Cap journald size so logs can never fill the disk
+  ansible.builtin.copy:
+    dest: /etc/systemd/journald.conf.d/edge.conf
+    content: |
+      [Journal]
+      SystemMaxUse={{ edge_journal_max }}
+    mode: "0644"
+  notify: Restart journald
+
+- name: Network tuning for camera streams
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    sysctl_file: /etc/sysctl.d/90-edge.conf
+  loop: "{{ {'net.core.rmem_max': 26214400, 'net.core.rmem_default': 26214400, 'net.ipv4.tcp_keepalive_time': 60} | dict2items }}"
+
+- name: Enable SMART monitoring
+  ansible.builtin.service:
+    name: smartmontools
+    enabled: true
+    state: started

@@ -1,0 +1,28 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+rule_files: [/etc/prometheus/rules.yml]
+
+alerting:
+  alertmanagers:
+    - static_configs: [{targets: ["alertmanager:9093"]}]
+
+scrape_configs:
+  # In production the devices sit behind NAT on customer networks, so Prometheus
+  # can't scrape them directly. They would push through the VPN tunnel or a
+  # collector (Greengrass / OTel agent). In the lab we scrape them directly.
+  - job_name: edge-devices
+    static_configs:
+      - targets: ["device-1:8080"]
+        labels: {device_id: berlin-line1-01, site: berlin-plant, ring: canary}
+      - targets: ["device-2:8080"]
+        labels: {device_id: berlin-line1-02, site: berlin-plant, ring: early}
+      - targets: ["device-3:8080"]
+        labels: {device_id: leipzig-line1-01, site: leipzig-plant, ring: early}
+      - targets: ["device-4:8080"]
+        labels: {device_id: berlin-line2-01, site: berlin-plant, ring: broad}
+      - targets: ["device-5:8080"]
+        labels: {device_id: leipzig-line2-01, site: leipzig-plant, ring: broad}
+      - targets: ["device-6:8080"]
+        labels: {device_id: leipzig-line2-02, site: leipzig-plant, ring: broad}

@@ -1,0 +1,9 @@
+# Same fleet, addressed from your laptop through the published ports
+# (use this when running the controller outside docker compose).
+devices:
+  - {id: berlin-line1-01, site: berlin-plant, ring: canary, url: "http://localhost:8081"}
+  - {id: berlin-line1-02, site: berlin-plant, ring: early,  url: "http://localhost:8082"}
+  - {id: leipzig-line1-01, site: leipzig-plant, ring: early, url: "http://localhost:8083"}
+  - {id: berlin-line2-01, site: berlin-plant, ring: broad,  url: "http://localhost:8084"}
+  - {id: leipzig-line2-01, site: leipzig-plant, ring: broad, url: "http://localhost:8085"}
+  - {id: leipzig-line2-02, site: leipzig-plant, ring: broad, url: "http://localhost:8086"}

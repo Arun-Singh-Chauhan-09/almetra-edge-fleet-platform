@@ -1,0 +1,78 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Python tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml==6.0.2 pytest==8.3.3
+      - run: python -m pytest -v
+
+  monitoring:
+    name: Prometheus rules and Alertmanager config
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: promtool check rules
+        run: docker run --rm -v "$PWD/monitoring:/m" --entrypoint promtool prom/prometheus:v2.53.0 check rules /m/rules.yml
+      - name: promtool alert unit tests
+        run: docker run --rm -v "$PWD/monitoring:/m" -w /m --entrypoint promtool prom/prometheus:v2.53.0 test rules rules_test.yml
+      - name: amtool check-config
+        run: docker run --rm -v "$PWD/monitoring:/m" --entrypoint amtool prom/alertmanager:v0.27.0 check-config /m/alertmanager.yml
+
+  terraform:
+    name: Terraform fmt and validate
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+      - run: terraform fmt -check -recursive -diff
+      - run: terraform init -backend=false
+      - run: terraform validate
+
+  ansible:
+    name: Ansible syntax and shellcheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ansible-core==2.17.5
+      - run: ansible-galaxy collection install -r provisioning/ansible/requirements.yml
+      - run: ansible-playbook --syntax-check -i provisioning/ansible/inventory.ini provisioning/ansible/site.yml
+      - run: shellcheck chaos/*.sh
+
+  e2e:
+    name: End-to-end rollout (good, bad, fix)
+    runs-on: ubuntu-latest
+    needs: [python]
+    env:
+      THROTTLE_KBPS: "0"   # no throttle in CI; drills use the slow uplink locally
+    steps:
+      - uses: actions/checkout@v4
+      - run: make releases
+      - run: docker compose up -d --build
+      - run: chaos/e2e.sh
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --tail 80 device-1 device-2 device-6 artifact-server
+      - run: docker compose down -v
+        if: always()

@@ -1,0 +1,87 @@
+# Lab: 6 simulated edge devices on a "factory" network, an artifact server
+# (stands in for S3), Prometheus, Alertmanager, Grafana and a pager stub.
+x-device: &device
+  build: .
+  cap_add: [NET_ADMIN]          # only for `tc netem` drills (run as root via exec -u 0)
+  environment: &device-env
+    TRIAL_SECONDS: "6"
+    LOG_LEVEL: INFO
+  networks: [factory]
+  restart: unless-stopped
+
+services:
+  artifact-server:
+    build: .
+    command: ["python", "-m", "edgefleet.artifact_server"]
+    environment:
+      ARTIFACT_ROOT: /artifacts
+      THROTTLE_KBPS: "${THROTTLE_KBPS:-256}"  # slow factory uplink, so drills have time to cut it
+    volumes: ["./artifacts:/artifacts:ro"]
+    ports: ["8000:8000"]
+    networks: [factory]
+
+  device-1:
+    <<: *device
+    environment: {<<: *device-env, DEVICE_ID: berlin-line1-01, SITE: berlin-plant}
+    ports: ["8081:8080"]
+  device-2:
+    <<: *device
+    environment: {<<: *device-env, DEVICE_ID: berlin-line1-02, SITE: berlin-plant}
+    ports: ["8082:8080"]
+  device-3:
+    <<: *device
+    environment: {<<: *device-env, DEVICE_ID: leipzig-line1-01, SITE: leipzig-plant}
+    ports: ["8083:8080"]
+  device-4:
+    <<: *device
+    environment: {<<: *device-env, DEVICE_ID: berlin-line2-01, SITE: berlin-plant}
+    ports: ["8084:8080"]
+  device-5:
+    <<: *device
+    environment: {<<: *device-env, DEVICE_ID: leipzig-line2-01, SITE: leipzig-plant}
+    ports: ["8085:8080"]
+  device-6:
+    <<: *device
+    environment: {<<: *device-env, DEVICE_ID: leipzig-line2-02, SITE: leipzig-plant}
+    ports: ["8086:8080"]
+
+  controller:
+    build: .
+    profiles: [tools]           # only runs on demand: docker compose run --rm controller ...
+    entrypoint: ["python", "-m", "edgefleet.controller"]
+    volumes: ["./releases:/app/releases:ro", "./fleet:/app/fleet:ro", "./reports:/app/reports"]
+    user: "0"                   # writes reports into the bind mount
+    networks: [factory]
+
+  pager:
+    build: .
+    command: ["python", "-m", "edgefleet.pager"]
+    networks: [factory]
+
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/rules.yml:/etc/prometheus/rules.yml:ro
+    ports: ["9090:9090"]
+    networks: [factory]
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    volumes: ["./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro"]
+    ports: ["9093:9093"]
+    networks: [factory]
+
+  grafana:
+    image: grafana/grafana:11.1.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["3000:3000"]
+    networks: [factory]
+
+networks:
+  factory: {}

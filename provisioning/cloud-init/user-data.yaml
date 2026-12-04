@@ -1,0 +1,60 @@
+#cloud-config
+# First boot of a new edge device (Ubuntu 22.04 on x86 + NVIDIA GPU, or Jetson).
+# Installations flashes the golden image, plugs the device in, and this runs once.
+# Goal: the device ends up reachable over WireGuard and enrolled, with NO
+# customer-specific secret baked into the image.
+
+hostname: edge-unprovisioned
+preserve_hostname: false
+timezone: Etc/UTC
+
+users:
+  - name: edgeops
+    groups: [sudo]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+    ssh_authorized_keys:
+      - "ssh-ed25519 AAAA...REPLACE_WITH_FLEET_OPS_KEY edgeops@almetra-demo"
+
+ssh_pwauth: false
+disable_root: true
+
+package_update: true
+package_upgrade: false   # OS, kernel and GPU driver change ONLY through the release path
+packages: [wireguard, chrony, docker.io, jq, smartmontools, python3]
+
+write_files:
+  - path: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "0";
+  - path: /etc/docker/daemon.json
+    content: |
+      {"log-driver": "json-file", "log-opts": {"max-size": "20m", "max-file": "3"}}
+  - path: /etc/systemd/journald.conf.d/edge.conf
+    content: |
+      [Journal]
+      SystemMaxUse=500M
+  - path: /usr/local/sbin/edge-enroll
+    permissions: "0755"
+    content: |
+      #!/usr/bin/env bash
+      # Name the device after its hardware serial and register with the fleet.
+      # The enrollment token is short-lived and typed in by Installations on site
+      # (or read from a USB stick); it is exchanged for a per-device certificate.
+      set -euo pipefail
+      serial=$(cat /sys/class/dmi/id/product_serial 2>/dev/null || cat /proc/device-tree/serial-number | tr -d '\0')
+      name="edge-${serial,,}"
+      hostnamectl set-hostname "$name"
+      echo "enrolling $name"
+      # in production: CSR -> AWS IoT (fleet provisioning by claim) -> device cert + WireGuard peer
+      touch /var/lib/edge-enrolled
+
+runcmd:
+  - [systemctl, enable, --now, chrony]
+  - [apt-mark, hold, linux-image-generic, linux-headers-generic]
+  - [sh, -c, "apt-mark hold 'nvidia-driver-*' || true"]
+  - [/usr/local/sbin/edge-enroll]
+
+final_message: "edge device ready after $UPTIME s; next step: ansible-playbook site.yml"

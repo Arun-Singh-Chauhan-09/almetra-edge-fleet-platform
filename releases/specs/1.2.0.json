@@ -1,0 +1,12 @@
+{
+  "version": "1.2.0",
+  "notes": "BAD ON PURPOSE (drill 01): driver 550.x pulled in without the matching camera userspace library. App starts, cameras deliver 0 fps.",
+  "components": {
+    "inference-app": "1.2.0",
+    "model": "defect-net-2026.11",
+    "os_image": "ubuntu-22.04.5-edge.3",
+    "kernel": "5.15.0-127",
+    "nvidia_driver": "550.127.05"
+  },
+  "simulate": {"camera_fps": 0, "inference_ms": 38, "crash_on_start": false}
+}

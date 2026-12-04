@@ -1,0 +1,2 @@
+edge_agent_image: ghcr.io/arun-singh-chauhan-09/almetra-edge-agent:1.0.0
+edge_agent_state_dir: /var/lib/edge-agent

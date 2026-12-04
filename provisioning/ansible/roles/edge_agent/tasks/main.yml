@@ -1,0 +1,20 @@
+- name: State directory (A/B slots live here)
+  ansible.builtin.file:
+    path: "{{ edge_agent_state_dir }}"
+    state: directory
+    owner: "10001"
+    mode: "0750"
+
+- name: Install systemd unit for the edge agent
+  ansible.builtin.template:
+    src: edge-agent.service.j2
+    dest: /etc/systemd/system/edge-agent.service
+    mode: "0644"
+  notify: Restart edge agent
+
+- name: Enable and start the edge agent
+  ansible.builtin.systemd:
+    name: edge-agent
+    enabled: true
+    state: started
+    daemon_reload: true

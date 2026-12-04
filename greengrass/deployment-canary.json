@@ -1,0 +1,21 @@
+{
+  "targetArn": "arn:aws:iot:eu-central-1:ACCOUNT_ID:thinggroup/edge-fleet-canary",
+  "deploymentName": "edge-agent-1.1.0-canary",
+  "components": {
+    "com.example.edge.Agent": {"componentVersion": "1.1.0"}
+  },
+  "deploymentPolicies": {
+    "failureHandlingPolicy": "ROLLBACK",
+    "componentUpdatePolicy": {"timeoutInSeconds": 120, "action": "NOTIFY_COMPONENTS"},
+    "configurationValidationPolicy": {"timeoutInSeconds": 60}
+  },
+  "iotJobConfiguration": {
+    "jobExecutionsRolloutConfig": {"maximumPerMinute": 5},
+    "abortConfig": {
+      "criteriaList": [
+        {"failureType": "FAILED", "action": "CANCEL", "thresholdPercentage": 10, "minNumberOfExecutedThings": 1}
+      ]
+    },
+    "timeoutConfig": {"inProgressTimeoutInMinutes": 30}
+  }
+}

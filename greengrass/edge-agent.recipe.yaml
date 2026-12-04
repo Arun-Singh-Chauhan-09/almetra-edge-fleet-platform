@@ -1,0 +1,35 @@
+# AWS IoT Greengrass v2 component recipe for the edge agent.
+# This is how the same agent would ship through Greengrass instead of the lab's
+# own controller: a deployment targets a ring's thing group (see terraform/
+# outputs ring_thing_groups), canary first, with automatic rollback on failure.
+# Not deployed in this repo; kept here to show the mapping.
+RecipeFormatVersion: "2020-01-25"
+ComponentName: com.example.edge.Agent
+ComponentVersion: "1.1.0"
+ComponentDescription: Edge update and health agent (A/B slots, camera and GPU signals)
+ComponentPublisher: almetra-edge-fleet-platform (demo)
+ComponentConfiguration:
+  DefaultConfiguration:
+    TrialSeconds: "6"
+    LogLevel: INFO
+Manifests:
+  - Platform:
+      os: linux
+    Lifecycle:
+      Install:
+        RequiresPrivilege: true
+        Script: docker load -i {artifacts:path}/edge-agent-1.1.0.tar
+      Run:
+        RequiresPrivilege: true
+        Script: >-
+          docker run --rm --name edge-agent
+          -e TRIAL_SECONDS={configuration:/TrialSeconds}
+          -e LOG_LEVEL={configuration:/LogLevel}
+          -v /var/lib/edge-agent:/var/lib/edge-agent
+          edge-agent:1.1.0
+      Shutdown:
+        RequiresPrivilege: true
+        Script: docker stop edge-agent
+    Artifacts:
+      - Uri: s3://edge-fleet-artifacts-ACCOUNT_ID/releases/1.1.0/edge-agent-1.1.0.tar
+        Unarchive: NONE

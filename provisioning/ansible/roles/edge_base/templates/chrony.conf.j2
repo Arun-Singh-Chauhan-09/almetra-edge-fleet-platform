@@ -1,0 +1,6 @@
+# Managed by Ansible
+{% for server in edge_ntp_servers %}
+pool {{ server }} iburst
+{% endfor %}
+makestep 1.0 3
+rtcsync

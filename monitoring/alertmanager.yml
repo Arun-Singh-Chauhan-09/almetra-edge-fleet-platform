@@ -1,0 +1,30 @@
+# Route by owner: software on-call vs the Installations team.
+route:
+  receiver: platform-oncall
+  group_by: [alertname, site]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 4h
+  routes:
+    - matchers: ['owner="installations"']
+      receiver: installations
+    - matchers: ['severity="ticket"', 'owner="platform"']
+      receiver: platform-tickets
+
+receivers:
+  - name: platform-oncall
+    webhook_configs: [{url: "http://pager:9095/platform-oncall", send_resolved: true}]
+  - name: platform-tickets
+    webhook_configs: [{url: "http://pager:9095/platform-tickets", send_resolved: true}]
+  - name: installations
+    webhook_configs: [{url: "http://pager:9095/installations", send_resolved: true}]
+
+inhibit_rules:
+  # A dead site uplink explains every device and camera alert at that site.
+  - source_matchers: ['alertname="SiteUplinkDown"']
+    target_matchers: ['alertname=~"EdgeDeviceOffline|CameraLinkDown|CameraNoFramesLinkUp"']
+    equal: [site]
+  # During a rollback the camera alert is a symptom; the rollback page is the cause.
+  - source_matchers: ['alertname="UpdateRolledBack"']
+    target_matchers: ['alertname="CameraNoFramesLinkUp"']
+    equal: [instance]

@@ -1,0 +1,82 @@
+# promtool test rules monitoring/rules_test.yml
+rule_files: [rules.yml]
+evaluation_interval: 1m
+
+tests:
+  # Camera unplugged: hardware alert fires, the software one must not.
+  - interval: 1m
+    input_series:
+      - series: 'edge_camera_link_up{job="edge-devices",instance="device-1:8080",device_id="berlin-line1-01",site="berlin-plant",camera="cam-1"}'
+        values: "0x5"
+      - series: 'edge_camera_fps{job="edge-devices",instance="device-1:8080",device_id="berlin-line1-01",site="berlin-plant",camera="cam-1"}'
+        values: "0x5"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: CameraLinkDown
+        exp_alerts:
+          - exp_labels: {severity: page, owner: installations, job: edge-devices, instance: "device-1:8080", device_id: berlin-line1-01, site: berlin-plant, camera: cam-1}
+            exp_annotations:
+              summary: "berlin-line1-01 cam-1: no link to camera (cable, PoE or camera)"
+              runbook_url: "https://github.com/Arun-Singh-Chauhan-09/almetra-edge-fleet-platform/blob/main/RUNBOOK.md#cameralinkdown"
+      - eval_time: 3m
+        alertname: CameraNoFramesLinkUp
+        exp_alerts: []
+
+  # Bad driver release: link up, 0 fps -> software on-call, not Installations.
+  - interval: 1m
+    input_series:
+      - series: 'edge_camera_link_up{job="edge-devices",instance="device-2:8080",device_id="berlin-line1-02",site="berlin-plant",camera="cam-2"}'
+        values: "1x5"
+      - series: 'edge_camera_fps{job="edge-devices",instance="device-2:8080",device_id="berlin-line1-02",site="berlin-plant",camera="cam-2"}'
+        values: "0x5"
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: CameraNoFramesLinkUp
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: CameraNoFramesLinkUp
+        exp_alerts:
+          - exp_labels: {severity: page, owner: platform, job: edge-devices, instance: "device-2:8080", device_id: berlin-line1-02, site: berlin-plant, camera: cam-2}
+            exp_annotations:
+              summary: "berlin-line1-02 cam-2: link up but 0 fps (capture software)"
+              runbook_url: "https://github.com/Arun-Singh-Chauhan-09/almetra-edge-fleet-platform/blob/main/RUNBOOK.md#cameranoframeslinkup"
+      - eval_time: 3m
+        alertname: CameraLinkDown
+        exp_alerts: []
+
+  # Whole site gone: one SiteUplinkDown page (EdgeDeviceOffline is inhibited in Alertmanager).
+  - interval: 1m
+    input_series:
+      - series: 'up{job="edge-devices",instance="device-3:8080",device_id="leipzig-line1-01",site="leipzig-plant"}'
+        values: "0x5"
+      - series: 'up{job="edge-devices",instance="device-5:8080",device_id="leipzig-line2-01",site="leipzig-plant"}'
+        values: "0x5"
+      - series: 'up{job="edge-devices",instance="device-1:8080",device_id="berlin-line1-01",site="berlin-plant"}'
+        values: "1x5"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: SiteUplinkDown
+        exp_alerts:
+          - exp_labels: {severity: page, owner: platform, site: leipzig-plant}
+            exp_annotations:
+              summary: "All devices at leipzig-plant unreachable: site uplink or VPN, not the devices"
+              runbook_url: "https://github.com/Arun-Singh-Chauhan-09/almetra-edge-fleet-platform/blob/main/RUNBOOK.md#siteuplinkdown"
+
+  # One device down while the rest of its site is fine: device problem.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="edge-devices",instance="device-4:8080",device_id="berlin-line2-01",site="berlin-plant"}'
+        values: "0x6"
+      - series: 'up{job="edge-devices",instance="device-1:8080",device_id="berlin-line1-01",site="berlin-plant"}'
+        values: "1x6"
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: EdgeDeviceOffline
+        exp_alerts:
+          - exp_labels: {severity: ticket, owner: platform, job: edge-devices, instance: "device-4:8080", device_id: berlin-line2-01, site: berlin-plant}
+            exp_annotations:
+              summary: "berlin-line2-01 at berlin-plant unreachable for 5m"
+              runbook_url: "https://github.com/Arun-Singh-Chauhan-09/almetra-edge-fleet-platform/blob/main/RUNBOOK.md#edgedeviceoffline"
+      - eval_time: 6m
+        alertname: SiteUplinkDown
+        exp_alerts: []

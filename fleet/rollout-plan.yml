@@ -1,0 +1,10 @@
+# Canary -> early -> broad. Each wave must pass its gate before the next starts.
+# max_failure_ratio: share of attempted devices (deferred ones excluded) that may
+# fail before the controller halts and rolls the wave back.
+waves:
+  - {name: canary, ring: canary, soak_seconds: 15, max_failure_ratio: 0.0}
+  - {name: early,  ring: early,  soak_seconds: 15, max_failure_ratio: 0.0}
+  - {name: broad,  ring: broad,  soak_seconds: 0,  max_failure_ratio: 0.34}
+settings:
+  update_timeout_seconds: 240   # slow factory uplinks: an 8 MB bundle at 256 KB/s is ~35 s
+  poll_interval_seconds: 2

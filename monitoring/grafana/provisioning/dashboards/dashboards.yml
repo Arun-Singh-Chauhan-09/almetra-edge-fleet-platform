@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: edge-fleet
+    folder: Edge
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards

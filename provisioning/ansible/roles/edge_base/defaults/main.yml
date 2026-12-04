@@ -1,0 +1,6 @@
+edge_held_packages:
+  - linux-image-generic
+  - linux-headers-generic
+edge_ntp_servers: [0.de.pool.ntp.org, 1.de.pool.ntp.org]
+edge_journal_max: 500M
+edge_disk_alert_ratio: 0.9

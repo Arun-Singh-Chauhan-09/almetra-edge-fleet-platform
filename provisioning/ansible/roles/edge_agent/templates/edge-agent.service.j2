@@ -1,0 +1,20 @@
+# Managed by Ansible
+[Unit]
+Description=Edge update and health agent
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Restart=always
+RestartSec=5
+ExecStartPre=-/usr/bin/docker rm -f edge-agent
+ExecStart=/usr/bin/docker run --rm --name edge-agent \
+  -e DEVICE_ID={{ inventory_hostname }} \
+  -e SITE={{ inventory_hostname.split('-')[0] }}-plant \
+  -v {{ edge_agent_state_dir }}:/var/lib/edge-agent \
+  -p {{ ansible_host }}:8080:8080 \
+  {{ edge_agent_image }}
+ExecStop=/usr/bin/docker stop edge-agent
+
+[Install]
+WantedBy=multi-user.target

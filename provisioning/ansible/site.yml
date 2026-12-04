@@ -1,0 +1,11 @@
+# Baseline for every edge device. Safe to re-run.
+# serial: 1 on the canary, then 25% batches, max_fail_percentage stops a bad change
+# from spreading, the same idea as the release controller.
+- name: Edge baseline
+  hosts: edge
+  become: true
+  serial: [1, "25%"]
+  max_fail_percentage: 0
+  roles:
+    - edge_base
+    - edge_agent
