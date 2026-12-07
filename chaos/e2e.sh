@@ -15,7 +15,7 @@ expect() {
   echo "PASS: rollout $ver exited $got as expected"
 }
 
-for i in $(seq 1 30); do
+for _ in $(seq 1 30); do
   curl -fsS http://localhost:8086/healthz >/dev/null 2>&1 && break
   sleep 2
 done
